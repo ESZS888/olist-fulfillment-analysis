@@ -1,0 +1,78 @@
+Olist 履约 KPI 字典｜中英对照
+Olist Fulfillment KPI Dictionary
+
+一、分析范围 / Scope
+
+数据源｜Data source
+Olist 在 Kaggle 发布的巴西电商公开数据集，原始订单覆盖 2016–2018 年。
+The public Brazilian e-commerce dataset published by Olist on Kaggle covers orders from 2016 to 2018.
+https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+
+主分析窗口｜Main reporting window
+按下单时间筛选，包含 2017-01-01，截止到 2018-09-01 之前。原始审计保留完整日期范围。早期月份订单稀少，2018 年 9–10 月合计只有 20 单，且没有状态为 delivered 的订单。
+Filter by purchase timestamp from 2017-01-01 inclusive to 2018-09-01 exclusive. The raw audit covers all dates. The earliest months have sparse records. September and October 2018 contain only 20 orders in total and none with delivered status.
+
+月份与地区｜Month and geography
+趋势按下单月份统计。目的地看客户所在州。对所有明细均属于同一已知商家的订单，可用「商家州 → 客户州」近似表示物流线路。
+Group trends by purchase month. Use the customer's state as the destination. For orders whose items all belong to a single known seller, use seller state to customer state as a route proxy.
+
+二、订单级指标 / Order-level metrics
+
+总订单量｜Total orders
+统计主窗口内下单时间有效的订单 ID，包含各种最终状态，也包含没有商品明细的订单。
+Count order IDs with valid purchase timestamps in the reporting window, regardless of final status or item availability.
+
+履约时长｜Order-to-delivery duration
+状态为 delivered，且下单、签收时间均有效，签收时间不早于下单时间。耗时天数 = 实际经过的小时数 ÷ 24。统计订单级 P50（中位数）和 P90（第 90 百分位数）。
+Include delivered orders with valid purchase and delivery timestamps, where delivery is at or after purchase. Elapsed days equal elapsed hours divided by 24. Report the order-level median (P50) and 90th percentile (P90).
+
+准时送达率｜On-time delivery rate (OTD)
+在履约时长样本中，要求预计送达日期有效且不早于下单日期。比较签收日期与预计送达日期，预计日期当天签收算准时。准时率 = 准时订单数 ÷ 可判断准时性的订单数。
+Start with the delivery duration sample and require a valid estimated delivery date on or after the purchase date. Compare calendar dates. Delivery on the estimated date counts as on time. OTD equals on-time orders divided by OTD-eligible orders.
+
+延迟订单、延迟率、延迟天数｜Late orders, late rate, and late days
+签收日期晚于预计送达日期的有效订单属于延迟订单。延迟率 = 延迟订单数 ÷ 可判断准时性的订单数。延迟天数仅在日期差为正时显示。
+Among OTD-eligible orders, a late order was delivered after the estimated date. Late rate equals late orders divided by OTD-eligible orders. Show the difference in calendar days only when positive.
+
+交运前耗时、运输耗时｜Purchase-to-handoff and handoff-to-delivery duration
+在履约时长样本中，交承运商时间必须有效，且介于下单与签收时间之间，包含端点。用同一批订单比较两段耗时。交运前耗时包含可能的审批等待，交运时间按订单记录。
+Within the delivery duration sample, require a valid carrier handoff timestamp between purchase and delivery, inclusive. Use the same sample for both intervals. Purchase-to-handoff includes any approval wait. The handoff timestamp is recorded at order level.
+
+取消率｜Cancellation rate
+最终状态为 canceled 的订单数 ÷ 总订单数。
+Orders with a final status of canceled divided by total orders.
+
+订单运费金额｜Order freight amount
+每条订单明细的 freight_value 必须有值、可转成数值、且大于等于 0。按订单加总，单位为巴西雷亚尔（BRL）。没有商品明细或任一明细金额无效的订单排除出运费对比。比较准时组和延迟组时，只用准时性可判断且运费完整的订单。源数据提供运费金额，未提供承运商结算成本。
+Sum item freight_value in BRL after confirming every item value is present, numeric, and nonnegative. Exclude orders without item rows or with an invalid freight value. For on-time versus late comparisons, use only OTD-eligible orders with complete freight data. Carrier settlement costs are unavailable.
+
+分母与排除量｜Denominators and exclusions
+记录每项指标的有效样本量和排除量。分母为 0 时返回空值。
+Record eligible sample sizes and exclusions for each metric. Return null when the denominator is zero.
+
+三、商家分析与风险初筛 / Seller analysis and risk screening
+
+纳入条件｜Eligibility
+一笔订单的所有明细都属于同一已知商家时，给该商家计一单。没有明细、商家未知或涉及多个商家的订单排除出商家指标。符合对应条件的订单仍计入平台和地区指标。
+Count an order once for its sole known seller. Exclude orders without item rows, orders with an unknown seller, and multi-seller orders from seller metrics. Retain these orders in platform and geography metrics when eligible.
+
+评分规则｜Scoring
+准时率有效订单和可拆分两段时长的订单各至少 30 单，商家才进入评分。评分是同群准时率百分位 × 70% 加上同群交运前 P90 的反向百分位 × 30%。准时率越高、交运前 P90 越低，对分数越有利。样本不足者展示样本量，评分留空。该分数用于项目内的排查排序，合同 SLA 需另行查证。
+Require at least 30 OTD-eligible orders and 30 handoff-split-eligible orders. The score combines the seller's OTD percentile (70%) and reverse P90 purchase-to-handoff percentile (30%) among eligible sellers. Higher OTD and lower P90 increase the score. Show sample sizes with a blank score for sellers below the minimum. Use the score to prioritize follow-up within this project.
+
+风险排序｜Risk prioritization
+标记得分处于同群第 25 百分位及以下的商家，按观察到的延迟订单量排序。把两项门槛提高到各 50 单，复查候选名单有无明显变化。
+Flag sellers at or below the 25th percentile of the cohort's scores. Prioritize flagged sellers by observed late-order count. Raise both minimums to 50 orders and check for material changes.
+
+四、复算基准 / Checked benchmarks
+
+样本 / Sample                 总订单 / Orders   有效准时样本 / OTD eligible   准时 / On time   延迟 / Late
+主窗口 / Main window          99,092            96,203                        89,672           6,531
+2018 年 3 月 / March 2018      7,211             7,003                         5,675            1,328
+
+主窗口准时率 / Main window OTD   89,672 ÷ 96,203 = 93.21%
+主窗口可拆分两段时长的订单 / Handoff/transit sample   96,018
+原始订单 / Raw orders   99,441
+原始商品明细 / Raw order items   112,650
+无商品明细的订单 / Orders without item rows   775
+多商家订单 / Orders with multiple known sellers   1,278

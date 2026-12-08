@@ -1,0 +1,77 @@
+{
+  "purchase_month_window": [
+    "2017-01",
+    "2018-08"
+  ],
+  "order_count": 99092,
+  "otd_eligible_orders": 96203,
+  "otd_excluded_orders": 2889,
+  "on_time_orders": 89672,
+  "late_orders": 6531,
+  "on_time_rate": 0.932112304190098,
+  "late_rate": 0.06788769580990198,
+  "single_seller_orders": 97079,
+  "single_seller_late_orders": 6518,
+  "known_route_orders": 97079,
+  "route_rollups": {
+    "same_state": {
+      "order_count": 34911,
+      "otd_eligible_orders": 34149,
+      "otd_excluded_orders": 762,
+      "on_time_orders": 32590,
+      "late_orders": 1559,
+      "on_time_rate": 0.9543471258309174,
+      "late_rate": 0.04565287416908255,
+      "split_eligible_orders": 34104,
+      "split_excluded_deliveries": 45,
+      "purchase_to_handoff_p50_days": 2.148454861111111,
+      "purchase_to_handoff_p90_days": 6.26775462962963,
+      "handoff_to_delivery_p50_days": 3.6330092592592593,
+      "handoff_to_delivery_p90_days": 9.373421296296295
+    },
+    "cross_state": {
+      "order_count": 62168,
+      "otd_eligible_orders": 60782,
+      "otd_excluded_orders": 1386,
+      "on_time_orders": 55823,
+      "late_orders": 4959,
+      "on_time_rate": 0.9184133460563982,
+      "late_rate": 0.08158665394360172,
+      "split_eligible_orders": 60665,
+      "split_excluded_deliveries": 117,
+      "purchase_to_handoff_p50_days": 2.2427430555555556,
+      "purchase_to_handoff_p90_days": 6.462481481481482,
+      "handoff_to_delivery_p50_days": 9.208229166666667,
+      "handoff_to_delivery_p90_days": 21.832856481481482
+    }
+  },
+  "freight": {
+    "non_otd_eligible_orders": 2889,
+    "otd_eligible_orders_excluded_from_freight": 0,
+    "freight_comparable_orders": 96203,
+    "stratified_orders": 94909,
+    "freight_excluded_no_single_seller_route": 1272,
+    "freight_excluded_missing_or_nonpositive_weight_after_route_check": 22,
+    "freight_cutpoints_brl": [
+      13.85,
+      17.17,
+      24.01
+    ],
+    "freight_stratified_late_orders": 6518
+  },
+  "seller": {
+    "sellers_with_sole_seller_orders": 3053,
+    "scored_sellers_30": 611,
+    "scored_sellers_50": 412,
+    "risk_sellers_30": 153,
+    "risk_sellers_50": 104,
+    "risk_late_orders_30": 2372,
+    "risk_late_orders_50": 2255,
+    "score_cutoff_30": 30.18032786885246,
+    "score_cutoff_50": 30.2676399026764,
+    "risk_sellers_both": 97,
+    "risk_30_only_below_50": 56,
+    "risk_30_only_still_eligible": 0,
+    "risk_50_only": 7
+  }
+}

@@ -1,0 +1,84 @@
+Power BI Desktop 度量值 / Measures
+每次在「建模 → 新建度量值」粘贴下面一整条定义。按区块选存放表。公式中的英文表名要和 Power Query 查询名相同。
+百分率设为百分比、2 位小数。时长、分数及 BRL 设为 2 位小数。单量用带千位分隔符的整数。DAX 使用逗号分隔参数。
+
+一、FactOrder
+
+总订单 = COALESCE(SUM(FactOrder[order_count]), 0)
+
+OTD有效单量 = COALESCE(SUM(FactOrder[otd_eligible_flag]), 0)
+
+准时单量 = COALESCE(SUM(FactOrder[on_time_flag]), 0)
+
+延迟单量 = COALESCE(SUM(FactOrder[late_flag]), 0)
+
+准时率 = DIVIDE([准时单量], [OTD有效单量])
+
+延迟率 = DIVIDE([延迟单量], [OTD有效单量])
+
+履约P50天 =
+VAR ValidOrders =
+    FILTER(FactOrder, FactOrder[duration_eligible_flag] = 1 && NOT ISBLANK(FactOrder[delivery_days]))
+RETURN
+    IF(COUNTROWS(ValidOrders) > 0, PERCENTILEX.INC(ValidOrders, FactOrder[delivery_days], 0.5))
+
+履约P90天 =
+VAR ValidOrders =
+    FILTER(FactOrder, FactOrder[duration_eligible_flag] = 1 && NOT ISBLANK(FactOrder[delivery_days]))
+RETURN
+    IF(COUNTROWS(ValidOrders) > 0, PERCENTILEX.INC(ValidOrders, FactOrder[delivery_days], 0.9))
+
+运费有效单量 = COALESCE(SUM(FactOrder[freight_comparable_flag]), 0)
+
+有效运费额BRL = SUM(FactOrder[comparable_freight_brl])
+
+单均有效运费BRL = DIVIDE([有效运费额BRL], [运费有效单量])
+
+二、FreightAll
+
+全量运费分组样本 = COALESCE(SUM(FreightAll[compared_orders]), 0)
+
+全量运费分组延迟单量 = COALESCE(SUM(FreightAll[late_orders]), 0)
+
+全量运费分组延迟率 = DIVIDE([全量运费分组延迟单量], [全量运费分组样本])
+
+三、FreightStrata
+
+分层运费样本 = COALESCE(SUM(FreightStrata[compared_orders]), 0)
+
+分层运费延迟单量 = COALESCE(SUM(FreightStrata[late_orders]), 0)
+
+分层运费延迟率 = DIVIDE([分层运费延迟单量], [分层运费样本])
+
+四、SellerRisk
+
+可评分商家 =
+IF(
+    HASONEVALUE(RiskThreshold[threshold]),
+    COALESCE(CALCULATE(DISTINCTCOUNT(SellerRisk[seller_id]), SellerRisk[status] IN {"scored", "follow_up"}), 0)
+)
+
+风险商家 =
+IF(
+    HASONEVALUE(RiskThreshold[threshold]),
+    COALESCE(CALCULATE(DISTINCTCOUNT(SellerRisk[seller_id]), SellerRisk[status] = "follow_up"), 0)
+)
+
+风险商家延迟单量 =
+IF(
+    HASONEVALUE(RiskThreshold[threshold]),
+    COALESCE(CALCULATE(SUM(SellerRisk[late_orders]), SellerRisk[status] = "follow_up"), 0)
+)
+
+双门槛共同风险商家 =
+IF(
+    HASONEVALUE(RiskThreshold[threshold]),
+    COALESCE(CALCULATE(DISTINCTCOUNT(SellerRisk[seller_id]), SellerRisk[risk_both] = 1), 0)
+)
+
+显示风险行 =
+IF(
+    HASONEVALUE(RiskThreshold[threshold]) && SELECTEDVALUE(SellerRisk[status]) = "follow_up",
+    1,
+    0
+)

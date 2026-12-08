@@ -1,0 +1,175 @@
+Olist Power BI Desktop 第四阶段实操指南
+Power BI Desktop build guide
+
+项目路径
+C:\path\to\olist-fulfillment-analysis\powerbi
+
+目标文件
+olist_fulfillment.pbix                  你在 Desktop 手动制作并保存的报表
+olist_fulfillment_preview.pdf           你从验收后的 Desktop 报表导出的静态文件
+olist_layout_preview.pdf                按真实数据制作的三页版式参考
+02_DAX_度量值.txt                        可逐条粘贴的度量值
+queries\                                 可逐个粘贴的 Power Query M 查询
+
+建议先做第 1 页的订单量和准时率，再做另外两页。每页完成后按本指南末尾验收。
+版式参考采用 16:9。留出标题和筛选区，背景浅灰、数据卡白底，延迟用橙红，准时和对比用青绿。
+日期、地区和门槛作用在不同数据上，务必在页面上标明适用范围。
+
+
+一、导入数据与字段类型 / Data import and types
+
+1. 打开 Power BI Desktop，创建空白报表。建议先在“文件 → 选项和设置 → 选项
+   → 当前文件 → 数据加载”关闭自动检测新关系和自动日期/时间，再手动建立下面三条关系。
+2. 主页 → 转换数据 → 新建源 → 空白查询。在左侧重命名查询，打开“高级编辑器”，
+   粘贴对应 .pq 文件的整段内容。按表格顺序建查询。查询名从文件名去掉编号和 .pq。
+3. 将 ProcessedFolder 和 ReadOlistCsv 留作辅助查询。若界面提供“启用加载”，保持关闭。
+   其余七张表加载。文件用 UTF-8 和逗号分隔，按 en-US 将小数点和日期转成类型。
+   若需要换电脑或目录，只改 ProcessedFolder。在 Power Query 中保存后点“关闭并应用”。
+
+查询名                    粒度或作用
+ProcessedFolder          文本值。指向已对账的 data\processed
+ReadOlistCsv             辅助函数。打开单个 CSV，保留所需列并显式定型
+FactOrder                每订单一行，99,092 行。来源 order_fact.csv
+DimDate                  每日一行，从 2017-01-01 到 2018-08-31 连续 608 天
+DimCustomerState         每客户州一行，27 行
+FreightAll               每运费组一行，4 行。来源 freight_bands.csv
+FreightStrata            每线路类型 × 重量组 × 运费组一行，32 行。来源 freight_stratified.csv
+RiskThreshold            30、50 两个整数门槛
+SellerRisk               每商家 × 门槛一行，6,106 行。由 seller_scorecard.csv 展开
+
+字段类型 / Field types
+- 日期 Date：FactOrder[purchase_date]，DimDate[date]。
+- 文本 Text：订单 ID、客户州、商家 ID 和 8 位简称、商家州、月份标签、运费组、线路类型、
+  重量组、风险状态。ID、州和运费组不汇总。
+- 整数 Whole number：订单量、准时/延迟/有效标记、两类有效样本量、门槛、风险名次、
+  排序键和 risk_both 标记。拖入风险明细表的整数列设置为“不汇总”。
+- 小数 Decimal number：履约天数、交运前 P90、准时率、商家分项和总分。
+  准时率使用百分比格式（保留两位），天数和分数用两位小数。
+- 固定小数 Fixed decimal：comparable_freight_brl 及全量分组的 BRL 切点。金额显示 2 位小数。
+  缺失仍为空，0 单的延迟率须返回空值。
+
+模型关系 / Relationships
+
+在模型视图手动建三条活动关系，均为 1:*、单向（Single），由维度表筛选对应数据表。
+
+    DimDate[date]                       1 → * FactOrder[purchase_date]
+    DimCustomerState[customer_state]    1 → * FactOrder[customer_state]
+    RiskThreshold[threshold]            1 → * SellerRisk[threshold]
+
+FreightAll、FreightStrata 各自独立。清除 Power BI 自动猜出的其它关系，包括两张运费表之间
+的关系以及 SellerRisk 与 FactOrder 之间的关系。全量与分层来自不同样本，保持各自分母。
+在数据视图中将 DimDate[month_label] 按 DimDate[month_sort] 排序。
+将 FreightStrata[weight_label] 按 FreightStrata[weight_order] 排序。
+月度轴使用 month_label 原字段，按升序排序，类型选“分类”，无需拖自动日期层次结构。
+
+二、先把第 1 页做通 / First build
+
+4. 按 02_DAX_度量值.txt 的分组，选中存放表，在“建模 → 新建度量值”每次粘贴一条。
+   建议先输入 FactOrder 的总订单、OTD 有效、准时单量、延迟单量、准时率。
+5. 在报表视图重命名第一个页面为“履约总览”。放一个卡片，拖入 [准时率]，
+   在度量值格式设置中选百分比，两位小数。无筛选时应为 93.21%。
+6. 新建下拉切片器“下单月份”，放 DimDate[month_label]。选 2018-03，卡片应变成
+   81.04%。再放一个“客户州”切片器，使用 DimCustomerState[customer_state]。
+7. 将两切片器清空，按下列字段表完善第 1 页，再建后两页。
+
+三、三页视觉对象与字段 / Visual field placement
+
+第 1 页  履约总览 / Fulfillment Overview
+用途：判断量级、准时率和长尾，并发现需要复盘的下单月份。
+- 顶部两个切片器：月份 DimDate[month_label]；客户州 DimCustomerState[customer_state]。
+- KPI 卡片：依次放 [总订单]、[OTD有效单量]、[准时率]、[延迟单量]、[履约P90天]。
+  卡片显示单位设为“无”，显示完整数字。若模板有多卡片，仍按同顺序排。
+- 左侧折线图“月度准时送达率”：X = DimDate[month_label]，Y = [准时率]，
+  工具提示放 [准时单量]、[OTD有效单量]、[延迟单量]。开启数据点标记，单选一个月份时
+  也能看见数据点。标题下标注按下单月。
+- 右侧表格“月度履约明细”：列 = DimDate[month_label]、[OTD有效单量]、[准时单量]、
+  [延迟单量]、[准时率]。默认按月份降序，导出从第一行显示。
+- 文本框注明“预计送达日当天签收计准时。履约 P90 使用有效订单的连续分位数”。
+
+第 2 页  地区与运费 / Geography and Freight
+用途：用延迟单量定位影响，再比较不同运费组和线路／重量层的延迟率。
+- 左上显示同步过来的月份和客户州切片器。
+- 左侧水平条形图“客户州延迟单量”：Y = DimCustomerState[customer_state]，
+  X = [延迟单量]，工具提示 = [延迟率]、[OTD有效单量]。
+  只在该图加“前 N”筛选，按 [延迟单量] 取前 6，降序排序。
+- 左下表格“客户州明细”：列 = DimCustomerState[customer_state]、[OTD有效单量]、
+  [延迟单量]、[延迟率]，按延迟单量降序。该表保留全部符合筛选的州。
+- 右上簇状柱形图“全量运费分组｜固定历史窗口”：X = FreightAll[freight_band]，
+  Y = [全量运费分组延迟率]，工具提示 = [全量运费分组样本]、[全量运费分组延迟单量]。
+- 右侧两只切片器：FreightStrata[route_label]、FreightStrata[weight_label]。
+  展示默认值选“同州”与“1 至 <3 kg”。清空时按分子与分母加权汇总。
+- 右下簇状柱形图“分层运费｜固定历史窗口”：X = FreightStrata[freight_band]，
+  Y = [分层运费延迟率]，工具提示 = [分层运费样本]、[分层运费延迟单量]。
+  当前数据分层里最高为 9.60%，两个运费图统一把 Y 轴下限设 0、上限设 0.10（10%），
+  便于比较柱高。未来扩大数据窗口时，复查这个上限。X 轴按 Q1→Q4。
+- 运费图旁标注“2017-01 至 2018-08。Q1 ≤13.85、Q2 ≤17.17、Q3 ≤24.01、
+  Q4 >24.01 BRL，运费组按连续切点互斥。运费是记录金额。分层只用单商家及有效重量”。
+
+第 3 页  商家风险 / Seller Risk
+用途：切换 30 / 50 单门槛，识别同群风险并按延迟影响排查。
+- 顶部文本注明“历史评分窗口 2017-01 至 2018-08。准时率分项满分 70，
+  交运前 P90 分项满分 30。样本需同时达到 OTD 及交运拆分门槛”。
+- 门槛切片器用 RiskThreshold[threshold]，选单选，关闭“全选”，首次保存选 30。
+  商家州切片器用 SellerRisk[seller_state]，默认不限。
+- 卡片：[可评分商家]、[风险商家]、[双门槛共同风险商家]、[风险商家延迟单量]。
+- 表格“风险跟进清单”依次放 SellerRisk 的 risk_rank、seller_short、seller_state、
+  otd_eligible_orders、split_eligible_orders、on_time_rate、late_orders、
+  purchase_to_handoff_p90_days、otd_points、handoff_points、score。
+  视觉对象级筛选器加 [显示风险行] 等于 1，按 risk_rank 升序，关闭表格总计。
+  seller_short 在本样本中唯一。完整 seller_id 保留在数据表。
+- 风险名单和名次来自 Python 预先计算的全窗口同群排名。切换商家州会缩小名单和卡片计数，
+  名次仍为全国历史名次，可能跳号。切换门槛重新选择对应的预计算队列。
+  取消单选导致没有唯一门槛时，卡片为空且清单为空。重新选 30 或 50 即可。
+
+四、筛选范围与交互 / Filter scope
+
+筛选器            总览                        地区与运费                         商家风险
+下单月份          全页订单视觉对象            仅左侧地区条图和地区明细           无
+客户州            全页订单视觉对象            仅左侧地区条图和地区明细           无
+同州/跨州         无                          仅右下分层运费图                   无
+重量组            无                          仅右下分层运费图                   无
+样本门槛          无                          无                                 风险卡片与清单
+商家州            无                          无                                 风险卡片与清单
+
+- 在“视图 → 同步切片器”分别选中月份和客户州切片器，只勾选总览、地区与运费的
+  “同步”和“可见”。第 3 页两列都不勾选。这样第一、二页共享同一时间和地区选择。
+- 在“格式 → 编辑交互”选择切片器作为来源，作用对象设为“筛选”，其余对象设为“无”。
+  月与客户州之间可保持互相筛选。线路和重量只筛选右下图，门槛和商家州只筛选
+  商家卡片与清单。数据图与表格之间设“无”，避免点某条柱子让其他对象进入隐藏筛选状态。
+- 运费两图不会随订单月份或客户州更新。两只本地运费切片器不会改变全量运费分组。
+  可对照本报表的模型关系核查各个切片器的作用范围。
+
+五、验收值与截图 / Reconciliation and screenshots
+
+筛选范围                     总订单   OTD有效   准时单量   延迟单量   准时率   履约P50   履约P90
+主窗口（全部月、全部州）     99,092   96,203    89,672      6,531      93.21%   10.21     23.06
+仅 2018-03（全部州）          7,211    7,003     5,675      1,328      81.04%   13.37     32.19
+仅 SP（全部月）              41,621   40,399    38,582      1,817      95.50%    7.20     15.70
+2018-03 + SP（同步复核）       3,037    2,971     2,691        280      90.58%
+
+1. 分别在第 1 页验证上述前 3 行。为确认同步，在 2018-03 + SP 的交叉场景切换第 2 页，
+   左侧 SP 显示 280 笔延迟，右侧全量 Q1 保持 4.40%（1,061 / 24,097）。
+   第一、二页恢复到全部月份和州后，SP 为 1,817 笔延迟。
+2. 第 2 页选“同州”和“1 至 <3 kg”，分层 Q1 应为 5.14%（222 / 4,322），
+   Q4 应为 4.23%（28 / 662）。全量 Q4 保持 7.98%（1,920 / 24,046）。
+   清空重量和线路选择，四档分层分母合计应为 94,909。
+3. 第 3 页保持所有商家州。门槛 30 应显示可评分 611、风险 153、共同风险 97、
+   风险商家延迟单量 2,372；门槛 50 应显示 412、104、97、2,255。
+   商家 7c67e144 在两档下均排第 4，963 笔 OTD 有效，89 笔延迟，
+   交运前 P90 为 17.68 天。
+4. 做完后回到总览，清空月份和客户州。地区页保留上述分层示例，商家页选 30。
+   文件 → 另存为 → C:\path\to\olist-fulfillment-analysis\powerbi\olist_fulfillment.pbix
+   文件 → 导出 → 导出为 PDF，文件名为 olist_fulfillment_preview.pdf，保存在同一目录。
+5. 发 PBIX、PDF 或截图给我。我会用“总览默认、仅 2018-03、仅 SP、第 2 页分层、
+   第 3 页 30/50”核查数值。验证交互时发同一视觉对象操作前后各一张截图，或发 PBIX。
+   单张静态图可核查当前数字和排版。检查同步时，让截图同时露出切片器选项和目标视觉。
+
+官方中文参考 / Microsoft Learn
+Power Query 的文本/CSV 连接器
+https://learn.microsoft.com/zh-cn/power-query/connectors/text-csv
+编辑视觉对象交互
+https://learn.microsoft.com/zh-cn/power-bi/create-reports/service-reports-visual-interactions
+同步切片器
+https://learn.microsoft.com/zh-cn/power-bi/visuals/power-bi-visualization-slicers
+Power BI Desktop 导出 PDF
+https://learn.microsoft.com/zh-cn/power-bi/collaborate-share/end-user-pdf?tabs=powerbi-desktop

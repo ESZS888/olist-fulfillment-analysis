@@ -1,0 +1,59 @@
+OLIST FULFILLMENT METRICS
+Phase 1 definitions
+
+Scope
+- Source: Olist Brazilian E-Commerce Public Dataset (2016–2018).
+  https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+- Main reporting window: purchase timestamp >= 2017-01-01 and < 2018-09-01.
+  The raw audit keeps all dates. The earliest months are sparse, and September
+  and October 2018 have 20 orders combined with no delivered-status orders.
+- Trends use purchase month. Destination is the customer's state. A potential
+  route is seller state to customer state, with seller state used only on orders
+  with one known seller across all item rows.
+
+Order-level metrics
+- Total orders: count order IDs with a valid purchase timestamp in the window,
+  regardless of final status or whether item rows are available.
+- Delivery duration sample: delivered status, valid purchase and actual delivery
+  timestamps, actual delivery >= purchase. Elapsed days = elapsed hours / 24.
+  Report median (P50) and P90 at order grain.
+- On-time delivery (OTD) sample: the delivery duration sample plus a valid
+  estimated delivery date on or after the purchase calendar date. Compare
+  delivery and estimated calendar dates. Delivery on the estimated date is on
+  time. OTD = on-time eligible orders / eligible orders.
+- Late orders: OTD-eligible orders with delivery date after estimated date.
+  Late days = actual date minus estimated date, shown only when positive.
+  Late rate = late orders / OTD-eligible orders.
+- Handoff and transit: within the delivery duration sample, require a valid
+  carrier handoff timestamp between purchase and customer delivery, inclusive.
+  Compare elapsed purchase-to-handoff and handoff-to-delivery days on the same
+  sample. Purchase-to-handoff includes any approval wait. Carrier handoff is an
+  order-level timestamp.
+- Cancellation guardrail: orders with final status 'canceled' / total orders.
+- Order freight amount: sum recorded item freight_value in BRL after checking
+  every item amount is present, numeric, and nonnegative. An order without item
+  rows, or with an invalid item amount, is ineligible for freight comparisons.
+  Use OTD-eligible orders with complete freight values for on-time/late
+  comparisons. The amount is an observed freight charge metric. Carrier
+  settlement cost is unavailable.
+- Record exclusion counts and denominator sizes. Empty denominators yield null.
+
+Seller analysis and risk screen
+- Count one record per order for the sole known seller across all item rows.
+  Exclude orders without items, unknown sellers, and multi-seller orders from
+  seller-level metrics. Do retain them in order-level metrics as eligible.
+- Rank historical OTD and P90 purchase-to-handoff within the eligible seller
+  cohort. Require at least 30 OTD-eligible orders and 30 split-eligible orders.
+  Weights: 70% for the OTD percentile and 30% for the reverse P90 percentile
+  (higher is better on both). Low sample sizes are shown without scores. The
+  score is a project triage rule rather than a contractual SLA.
+- Flag scores at or below the cohort's 25th percentile for follow-up. Sort that
+  group by observed late-order count to prioritize impact. Recheck the list
+  with a 50-order minimum and report material changes.
+
+Checked benchmarks from the original CSVs
+- Raw orders: 99,441. Raw order items: 112,650. Orders without item rows: 775.
+- Raw orders with more than one known seller: 1,278.
+- Main window: 99,092 orders, 96,203 OTD-eligible, 89,672 on time, 6,531 late.
+  OTD: 93.21%. Handoff/transit sample: 96,018.
+- March 2018: 7,211 orders, 7,003 OTD-eligible, 5,675 on time, 1,328 late.

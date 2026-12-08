@@ -1,0 +1,12 @@
+/data/raw/
+/data/olist.zip
+/data/processed/
+__pycache__/
+.venv/
+.env
+*.pbix
+*.xlsx
+*.pbit
+.env.*
+pgpass.conf
+.pgpass
